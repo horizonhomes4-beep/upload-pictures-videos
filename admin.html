@@ -1,0 +1,131 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Gallery Admin | Book Buddies by Ashezi</title><style>
+:root{--bg:#f7f5f1;--card:#fff;--tx:#1d2330;--mut:#6b7280;--ac:#c2410c;--bd:#e5e1d8}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1e232c;--tx:#eef0f4;--mut:#9aa3b2;--ac:#fb923c;--bd:#2d3440}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,sans-serif}
+header{padding:12px 18px;border-bottom:1px solid var(--bd);background:var(--card);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.brand img{height:42px;width:auto;display:block}
+main{max-width:1000px;margin:0 auto;padding:18px}h2{margin:1.3em 0 .6em}
+.mut{color:var(--mut);font-size:14px}a{color:var(--ac)}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:600 15px system-ui;cursor:pointer}.btn.g{background:none;color:var(--tx);border:1px solid var(--bd)}.btn.r{background:#b91c1c;color:#fff}.s{padding:6px 10px;font-size:13px}
+.btn:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+form{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;display:grid;gap:10px}
+label{font-weight:600;font-size:14px}input,textarea,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.item img{width:56px;height:40px;object-fit:cover;border-radius:6px;background:var(--bd)}.msg{padding:30px;text-align:center;color:var(--mut)}
+details.yr{margin-bottom:12px;border:1px solid var(--bd);border-radius:14px;background:var(--card);overflow:hidden}
+details.yr>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:18px}
+details.yr>summary::-webkit-details-marker{display:none}
+details.yr>summary::before{content:"▸";color:var(--ac);transition:transform .15s}
+details.yr[open]>summary::before{transform:rotate(90deg)}
+details.yr>summary .sp{flex:1}
+details.yr .body{padding:4px 14px 8px;border-top:1px solid var(--bd)}
+.tag{background:var(--ac);color:#fff;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600}
+@media(max-width:560px){.two{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){details.yr>summary::before{transition:none}}
+</style></head><body>
+<header><div class="brand"><img src="https://www.bookbuddiesbyashezi.org/wp-content/uploads/2026/03/Book-Buddies-Logo.png" alt="Book Buddies by Ashezi" onerror="this.style.display='none'"><div><b>Gallery Admin</b> <span class="mut">version 4</span><div class="mut" id="who">Not signed in</div></div></div><div class="row"><a href="index.html" target="_blank">Home ↗</a><a href="gallery.html" target="_blank">View gallery ↗</a><button class="btn g s" id="out" hidden>Sign out</button></div></header><main id="app"><div class="msg">Loading…</div></main><script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script>
+// Firebase config (project: year-5)
+const firebaseConfig = {
+  apiKey: "AIzaSyAt1_h1qNpsvvTtJNojAq70eCqrfdJ0Sn0",
+  authDomain: "year-5.firebaseapp.com",
+  databaseURL: "https://year-5-default-rtdb.firebaseio.com",
+  projectId: "year-5",
+  storageBucket: "year-5.firebasestorage.app",
+  messagingSenderId: "289843229551",
+  appId: "1:289843229551:web:7fe690010e854fd6a7ae9a"
+};
+firebase.initializeApp(firebaseConfig);
+const ref=firebase.database().ref('events');
+const yref=firebase.database().ref('years');
+const START_YEAR=2023,DEFAULT_YEAR=2026; // events with no year belong to 2026
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeImg=u=>/^(https:\/\/|data:image\/)/.test(u||'')?u:'';
+const $=s=>document.querySelector(s),app=$('#app');
+let events=[],extraYears=[],migrated=false,adminInit=false,ySeeded=false;
+const adminOpen=new Set();
+const evYear=e=>Number(e.year)||DEFAULT_YEAR;
+const yearsAll=()=>{const s=new Set();if(!ySeeded)for(let y=START_YEAR;y<=DEFAULT_YEAR;y++)s.add(y);extraYears.forEach(y=>s.add(y));events.forEach(e=>s.add(evYear(e)));return[...s].sort((a,b)=>b-a)};
+const listen=cb=>ref.on('value',s=>{events=[];s.forEach(c=>{events.push({id:c.key,...c.val()})});events.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.id.localeCompare(a.id));migrate();cb()},e=>{app.innerHTML='<div class="msg">Could not load data: '+esc(e.message)+'</div>'});
+// First run: store 2023-2026 in the years list so any year (including these) can be deleted later.
+const listenYears=cb=>yref.on('value',s=>{extraYears=[];s.forEach(c=>{const y=parseInt(c.key,10);if(y>=START_YEAR&&y<=2100)extraYears.push(y)});
+  ySeeded=s.child('_seeded').val()===true;
+  if(!ySeeded){const seed={_seeded:true};for(let y=START_YEAR;y<=DEFAULT_YEAR;y++)seed[y]=true;yref.update(seed).catch(x=>console.warn('Year seed skipped:',x.message))}
+  cb()},()=>cb());
+// One-time safe migration: only adds year=2026 to events that have no year. Nothing else is touched.
+function migrate(){if(migrated)return;migrated=true;const up={};events.forEach(e=>{if(!Number(e.year))up['events/'+e.id+'/year']=DEFAULT_YEAR});
+  if(Object.keys(up).length)firebase.database().ref().update(up).catch(x=>console.warn('Year migration skipped:',x.message))}
+
+let draft=null,editId=null;
+const sample=y=>{const c=[["#c2410c","#fbbf24"],["#0e7490","#67e8f9"],["#6d28d9","#c4b5fd"],["#15803d","#86efac"],["#be123c","#fda4af"],["#1d4ed8","#93c5fd"]];
+ const svg=(i,w,h,t)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${c[i%6][0]}'/><stop offset='1' stop-color='${c[i%6][1]}'/></linearGradient></defs><rect width='100%' height='100%' fill='url(#g)'/><text x='50%' y='50%' font-family='sans-serif' font-size='${h/9}' fill='white' text-anchor='middle' dominant-baseline='middle'>${t}</text></svg>`);
+ return{title:'Community Youth Summit '+y,tagline:'A day of learning, music and connection',date:y+'-12-12',time:'9:00 AM – 5:00 PM',location:'Grand Hall, 12 Unity Avenue',desc:'Keynotes, workshops, live music and community booths.\n\nVisitation: doors open 8:30 AM. Free entry.',hero:svg(0,1200,600,'Youth Summit '+y),photos:[0,1,2,3,4,5,6,7].map(i=>svg(i,600,600,'Photo '+(i+1))),videos:[{title:'Highlights (sample link)',url:'https://www.youtube.com/'},{title:'Keynote (sample link)',url:'https://www.youtube.com/'}]}};
+const newDraft=y=>({title:'',tagline:'',year:y,date:'',time:'',location:'',desc:'',hero:'',photos:[],videos:[]});
+function eventRow(e){return`<div class="item"><div class="row"><img src="${safeImg(e.hero)}" alt=""><div><b>${esc(e.title)}</b><div class="mut">${esc(e.date)} · ${(e.photos||[]).length} photos · ${(e.videos||[]).length} videos</div></div></div><div class="row"><button class="btn g s" data-ed="${esc(e.id)}">Edit</button><button class="btn r s" data-del="${esc(e.id)}">Delete</button></div></div>`}
+function list(){
+  if(draft)return form();
+  const ys=yearsAll();
+  if(!adminInit){adminOpen.add(ys[0]);adminInit=true}
+  app.innerHTML='<div class="row" style="justify-content:space-between"><h1 style="margin:.4em 0">Programs by year</h1><div class="row"><button class="btn g" id="ay">+ Add year</button><button class="btn" id="new">+ New event</button></div></div><p class="mut">The latest year is shown first on the public gallery and opens automatically there. Adding a new year makes it the latest.</p>'+
+  ys.map((y,i)=>{const L=events.filter(e=>evYear(e)===y);
+    return`<details class="yr" data-y="${y}"${adminOpen.has(y)?' open':''}><summary><b>${y}</b>${i===0?'<span class="tag">Latest</span>':''}<span class="mut">${L.length} program${L.length===1?'':'s'}</span><span class="sp"></span><button type="button" class="btn g s" data-sample="${y}">Add sample</button><button type="button" class="btn r s" data-delyear="${y}">Delete year</button><button type="button" class="btn g s" data-addto="${y}">+ Add event</button></summary><div class="body">${L.map(eventRow).join('')||'<div class="msg">No events in '+y+' yet.</div>'}</div></details>`}).join('');
+  const startNew=y=>{editId=null;draft=newDraft(y);list()};
+  $('#new').onclick=()=>startNew(ys[0]);
+  app.querySelectorAll('[data-addto]').forEach(b=>b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();startNew(+b.dataset.addto)});
+  app.querySelectorAll('[data-sample]').forEach(b=>b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();const y=+b.dataset.sample;adminOpen.add(y);ref.push({...sample(y),year:y}).catch(fail)});
+  $('#ay').onclick=async()=>{const v=prompt('New year (4 digits)',String(ys[0]+1));if(v===null)return;const t=v.trim(),y=parseInt(t,10);
+    if(!/^\d{4}$/.test(t)||y<START_YEAR||y>2100)return alert('Enter a 4-digit year from '+START_YEAR+' upward.');
+    if(ys.includes(y))return alert(y+' already exists.');
+    try{await yref.child(String(y)).set(true);adminOpen.add(y);if(!draft)list()}catch(x){fail(x)}};
+  app.querySelectorAll('[data-delyear]').forEach(b=>b.onclick=async ev=>{ev.preventDefault();ev.stopPropagation();const y=+b.dataset.delyear;
+    const n=events.filter(e=>evYear(e)===y).length;
+    if(n)return alert(y+' still has '+n+' program'+(n===1?'':'s')+'. Move them to another year (Edit, then change Year) or delete them first. Nothing was removed.');
+    if(!confirm('Delete the empty year '+y+'?'))return;
+    try{await yref.child(String(y)).remove();adminOpen.delete(y);extraYears=extraYears.filter(v=>v!==y);if(!ySeeded&&y>=START_YEAR&&y<=DEFAULT_YEAR)alert('Please reload this page once, then delete '+y+' again.');if(!draft)list()}catch(x){fail(x)}});
+  app.querySelectorAll('details.yr').forEach(d=>d.addEventListener('toggle',()=>{d.open?adminOpen.add(+d.dataset.y):adminOpen.delete(+d.dataset.y)}));
+  app.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{editId=b.dataset.ed;const e=events.find(x=>x.id===editId);draft=JSON.parse(JSON.stringify(e));delete draft.id;draft.year=evYear(e);draft.photos=draft.photos||[];draft.videos=draft.videos||[];list()});
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const e=events.find(x=>x.id===b.dataset.del);if(confirm('Delete "'+e.title+'"?'))ref.child(e.id).remove().catch(fail)});
+}
+function form(){const d=draft;
+  app.innerHTML=`<h1>${editId?'Edit event':'New event'}</h1><form id="f">
+  <div><label>Title</label><input id="title" value="${esc(d.title)}" required></div><div><label>Tagline</label><input id="tagline" value="${esc(d.tagline)}"></div>
+  <div class="two"><div><label>Year (gallery section)</label><select id="year">${yearsAll().map(y=>`<option value="${y}"${y===Number(d.year)?' selected':''}>${y}</option>`).join('')}</select></div><div><label>Date</label><input type="date" id="date" value="${esc(d.date)}" required></div></div>
+  <div><label>Time</label><input id="time" value="${esc(d.time)}" placeholder="10:00 AM – 4:00 PM"></div>
+  <div><label>Location / visitation</label><input id="location" value="${esc(d.location)}"></div><div><label>Description</label><textarea id="desc" rows="5">${esc(d.desc)}</textarea></div>
+  <div><label>Hero picture link (https://…)</label><input id="hero" value="${d.hero&&d.hero.startsWith('data:')?'':esc(d.hero)}" placeholder="${d.hero&&d.hero.startsWith('data:')?'(sample image in use)':'https://…'}"></div>
+  <div><label>Photo links, one per line</label><textarea id="photos" rows="6">${esc(d.photos.filter(p=>!p.startsWith('data:')).join('\n'))}</textarea>${d.photos.some(p=>p.startsWith('data:'))?'<div class="mut">Sample photos are kept unless you replace them below.</div>':''}</div>
+  <div><label>Video links, one per line: Title | https://link</label><textarea id="vids" rows="4">${esc(d.videos.map(v=>v.title+' | '+v.url).join('\n'))}</textarea></div>
+  <div class="row"><button class="btn">${editId?'Update event':'Publish event'}</button><button type="button" class="btn g" id="cancel">Cancel</button><span class="mut" id="st"></span></div></form>`;
+  $('#cancel').onclick=()=>{draft=null;list()};
+  $('#f').onsubmit=async ev=>{ev.preventDefault();
+    const lines=id=>$(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
+    const keep=d.photos.filter(p=>p.startsWith('data:'));
+    const typed=lines('#photos').filter(p=>/^https:\/\//.test(p));
+    const out={title:$('#title').value,tagline:$('#tagline').value,year:Number($('#year').value),date:$('#date').value,time:$('#time').value,location:$('#location').value,desc:$('#desc').value,
+      hero:$('#hero').value.trim()||(d.hero&&d.hero.startsWith('data:')?d.hero:''),photos:typed.length?typed:keep,
+      videos:lines('#vids').map(l=>{const i=l.lastIndexOf('|');return i<0?{title:'Video',url:l}:{title:l.slice(0,i).trim(),url:l.slice(i+1).trim()}}).filter(v=>/^https:\/\//.test(v.url))};
+    try{await(editId?ref.child(editId).set(out):ref.push(out));adminOpen.add(out.year);draft=null;editId=null;list()}catch(x){$('#st').textContent='Save failed: '+why(x)}};
+}
+const why=x=>{const u=firebase.auth().currentUser;return /permission.denied/i.test(x.code||x.message)?'Firebase refused the save. You are signed in as '+(u?u.email:'nobody')+'. The Realtime Database rules in project year-5 do not allow this account to write to "events" and "years". Publish the rules, then try again.':x.message};
+const fail=x=>alert('Not saved: '+why(x));
+function login(){
+  app.innerHTML=`<form id="lf" style="max-width:360px;margin:40px auto"><h2 style="margin:0">Admin sign in</h2>
+  <div><label>Email</label><input type="email" id="em" autocomplete="username" required></div>
+  <div><label>Password</label><input type="password" id="pw" autocomplete="current-password" required></div>
+  <button class="btn">Sign in</button><span class="mut" id="le"></span></form>`;
+  $('#lf').onsubmit=ev=>{ev.preventDefault();$('#le').textContent='Signing in…';
+    firebase.auth().signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value).catch(x=>{$('#le').textContent='Sign in failed: '+x.message})};
+}
+$('#out').onclick=()=>firebase.auth().signOut();
+firebase.auth().onAuthStateChanged(u=>{
+  ref.off();yref.off();draft=null;editId=null;migrated=false;ySeeded=false;$('#out').hidden=!u;$('#who').textContent=u?'Signed in as '+u.email:'Not signed in';
+  if(!u)return login();
+  app.innerHTML='<div class="msg">Loading…</div>';
+  const refresh=()=>{if(!draft)list()};
+  listen(refresh);listenYears(refresh);
+});
+</script></body></html>
