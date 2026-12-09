@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MathCloud Media Hub</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0b1020;--card:#131a2e;--line:#243049;--text:#e8edf7;--mute:#8e9bb5;--blue:#3b82f6}
+body{font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header{position:sticky;top:0;z-index:5;background:#10172aee;border-bottom:1px solid var(--line)}
+.top{max-width:1180px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px}
+h1{font-size:1.15rem}h2{font-size:1rem}.sub{color:var(--mute);font-size:.8rem}
+main{max-width:1180px;margin:auto;padding:20px 16px}
+button,input,select,textarea{font:inherit;font-size:.92rem;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:9px 13px;min-width:0}
+button{cursor:pointer;background:#1c2540}button:hover{border-color:var(--blue)}
+button.main{background:var(--blue);border-color:var(--blue);color:#fff}button.red{color:#ff7b72}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.form{display:grid;gap:10px}
+.tools{display:grid;gap:10px;margin-bottom:12px}
+.tools input[type=search]{width:100%;padding:12px 15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row select{flex:1;min-width:140px;max-width:220px}
+.chip{border-radius:99px}.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#count{color:var(--mute);font-size:.85rem;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:.15s}
+.card:hover{transform:translateY(-3px);border-color:#3a4a70}
+.thumb{height:170px;display:flex;align-items:center;justify-content:center;font-size:3rem;background:#080c18 center/cover;cursor:pointer;position:relative}
+.badge{position:absolute;top:10px;left:10px;font-size:.7rem;font-weight:600;background:#000b;color:#fff;padding:2px 9px;border-radius:99px}
+.info{padding:13px 14px;flex:1;word-break:break-word}.info small{color:var(--mute);display:block;margin:3px 0 6px}.info p{font-size:.88rem;color:#c3cce0}
+.actions{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 14px}.actions button{padding:7px 11px;font-size:.84rem}
+progress{width:100%;height:14px}
+#empty{color:var(--mute);text-align:center;padding:40px 0}
+#viewer{position:fixed;inset:0;background:#000f;display:flex;flex-direction:column;padding:12px;gap:10px;z-index:9}
+#vbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center}
+#vbody img,#vbody video{max-width:100%;max-height:100%}#vbody iframe{width:100%;height:100%;border:0;background:#fff}
+#viewer a{color:#7db0ff}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#16a34a;color:#fff;padding:9px 18px;border-radius:99px;z-index:10}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="top"><div><h1>📚 MathCloud Media Hub</h1><div class="sub">Pictures, videos and documents</div></div><button id="adminBtn">Admin</button></div></header>
+<main>
+  <div id="notice" class="box" hidden></div>
+
+  <form id="login" class="box form" hidden>
+    <h2>Admin login</h2>
+    <input id="email" type="email" placeholder="Email" required autocomplete="username">
+    <input id="pass" type="password" placeholder="Password" required autocomplete="current-password">
+    <button class="main">Log in</button>
+  </form>
+
+  <form id="upload" class="box form" hidden>
+    <h2>Upload and publish</h2>
+    <input id="files" type="file" accept="image/*,video/*,application/pdf" multiple required>
+    <input id="title" placeholder="Title (optional, file name is used if empty)" maxlength="150">
+    <textarea id="desc" placeholder="Description (optional)" rows="2" maxlength="1000"></textarea>
+    <input id="date" type="date" required>
+    <select id="status"><option value="1">Publish now</option><option value="0">Save as draft</option></select>
+    <progress id="prog" max="100" value="0" hidden></progress>
+    <small id="progText"></small>
+    <button class="main" id="upBtn">Upload</button>
+    <button type="button" id="logout">Log out</button>
+  </form>
+
+  <div class="tools">
+    <input id="search" type="search" placeholder="Search title, description, file name or date…" aria-label="Search">
+    <div class="row">
+      <button class="chip on" data-f="all">All</button><button class="chip" data-f="image">Pictures</button>
+      <button class="chip" data-f="video">Videos</button><button class="chip" data-f="pdf">PDFs</button>
+    </div>
+    <div class="row">
+      <select id="month" aria-label="Month"></select>
+      <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="az">Title A–Z</option><option value="big">Largest first</option></select>
+      <select id="state" aria-label="Status" hidden><option value="">Any status</option><option value="pub">Published</option><option value="draft">Drafts</option><option value="bad">Incomplete</option></select>
+      <button id="clear">Clear filters</button>
+    </div>
+  </div>
+  <div id="count"></div>
+  <div id="grid" class="grid"></div>
+  <p id="empty">Loading…</p>
+</main>
+
+<div id="toast" role="status" hidden></div>
+<div id="viewer" hidden>
+  <div class="bar"><button id="close">✕ Close</button><button id="vcopy">🔗 Copy link</button><a id="dl" hidden>⬇ Download</a><a id="open" target="_blank" hidden>↗ Open in new tab</a></div>
+  <div id="vbody"></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ===== PASTE YOUR FIREBASE CONFIG HERE =====
+const firebaseConfig = {
+  apiKey: "AIzaSyBJWWthxfOsI51C_2sRFTGW3BvJYCTV5QI",
+  authDomain: "year-4-300a5.firebaseapp.com",
+  databaseURL: "https://year-4-300a5-default-rtdb.firebaseio.com",
+  projectId: "year-4-300a5",
+  storageBucket: "year-4-300a5.firebasestorage.app",
+  messagingSenderId: "531814684646",
+  appId: "1:531814684646:web:a22d9a8f0bc5667344e827"
+};
+// ===========================================
+// Your online address, e.g. "https://yoursite.com/index.html".
+// Set this so that links copied from a C: drive copy work for other people.
+const SITE_URL = "";
+const MAX_MB = 30;              // largest file allowed
+const CHUNK = 750 * 1024;       // bytes per piece (must divide by 3)
+
+const $ = id => document.getElementById(id);
+let db, auth, isAdmin = false, items = {}, filter = "all", query = null, viewToken = 0, blobUrl = null;
+const cache = {};
+
+function notice(msg){ $("notice").textContent = msg; $("notice").hidden = !msg; }
+function today(){ const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+
+function listen(){
+  if(query) query.off();
+  items = {}; render();
+  query = isAdmin ? db.ref("pub_media") : db.ref("pub_media").orderByChild("published").equalTo(true);
+  query.on("value", s => { items = s.val() || {}; notice(""); render(); openLinked(); },
+           e => notice("Cannot read the database. Check your rules. " + e.message));
+}
+
+function el(tag, text, cls){ const e = document.createElement(tag); if(text) e.textContent = text; if(cls) e.className = cls; return e; }
+
+const NAMES = {image:"Picture", video:"Video", pdf:"PDF"};
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+function render(){
+  const all = Object.entries(items);
+  // month list built from what is loaded
+  const chosen = $("month").value;
+  const months = [...new Set(all.map(([,m]) => m.date.slice(0,7)))].sort().reverse();
+  if(chosen && !months.includes(chosen)) months.push(chosen);
+  $("month").replaceChildren(new Option("All dates",""), ...months.map(k => new Option(`${MONTHS[+k.slice(5)-1]} ${k.slice(0,4)}`, k)));
+  $("month").value = chosen;
+  $("state").hidden = !isAdmin;
+
+  const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const state = isAdmin ? $("state").value : "";
+  // everything except the type filter, so the buttons can show counts
+  const base = all.filter(([,m]) => {
+    const [y,mo] = m.date.split("-");
+    const text = [m.title, m.desc, m.name, m.date, MONTHS[+mo-1], y, NAMES[m.type]].join(" ").toLowerCase();
+    return words.every(w => text.includes(w))
+      && (!chosen || m.date.startsWith(chosen))
+      && (!state || (state === "bad" ? !m.ready : m.ready && m.published === (state === "pub")));
+  });
+  document.querySelectorAll("[data-f]").forEach(b => {
+    const f = b.dataset.f;
+    b.textContent = `${f === "all" ? "All" : NAMES[f] + "s"} (${base.filter(([,m]) => f === "all" || m.type === f).length})`;
+  });
+  const newest = (a,b) => b.date.localeCompare(a.date) || b.created - a.created;
+  const order = {new:newest, old:(a,b) => newest(b,a), az:(a,b) => a.title.localeCompare(b.title), big:(a,b) => b.size - a.size}[$("sort").value];
+  const list = base.filter(([,m]) => filter === "all" || m.type === filter).sort((a,b) => order(a[1],b[1]));
+
+  $("grid").textContent = "";
+  $("count").textContent = all.length ? `Showing ${list.length} of ${all.length}` : "";
+  $("empty").textContent = list.length ? "" : (all.length ? "No items match your search or filters." : "Nothing to show yet.");
+  for(const [id,m] of list){
+    const card = el("div",null,"card");
+    const th = el("div",null,"thumb");
+    if(m.thumb && m.thumb.startsWith("data:image/")) th.style.backgroundImage = `url("${m.thumb}")`;
+    else th.append(({image:"🖼️",video:"🎬",pdf:"📄"})[m.type]);
+    th.append(el("span",NAMES[m.type],"badge"));
+    th.onclick = () => view(id);
+    const info = el("div",null,"info");
+    info.append(el("strong",m.title), el("small", `${m.date} • ${(m.size/1048576).toFixed(1)} MB${m.ready ? (m.published ? "" : " • DRAFT") : " • INCOMPLETE"}`), el("p",m.desc));
+    const act = el("div",null,"actions");
+    const v = el("button","View","main"); v.onclick = () => view(id); act.append(v);
+    const c = el("button","🔗 Copy link"); c.onclick = () => copyLink(id);
+    if(!m.ready || !m.published){ c.disabled = true; c.title = "Publish first to share"; }
+    act.append(c);
+    if(isAdmin){
+      if(m.ready){
+        const p = el("button", m.published ? "Unpublish" : "Publish");
+        p.onclick = () => db.ref(`pub_media/${id}/published`).set(!m.published).catch(e => alert(e.message));
+        act.append(p);
+      }
+      const d = el("button","Delete","red");
+      d.onclick = () => { if(confirm("Delete " + m.title + "?")) remove(id).catch(e => alert(e.message)); };
+      act.append(d);
+    }
+    card.append(th,info,act); $("grid").append(card);
+  }
+}
+
+// ---------- share links ----------
+let toastTimer, openId = null, linked = new URLSearchParams(location.hash.slice(1)).get("item");
+function toast(msg){ $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 3500); }
+function copyLink(id){
+  const url = (SITE_URL || location.href).split("#")[0] + "#item=" + encodeURIComponent(id);
+  const done = () => toast(!SITE_URL && location.protocol === "file:" ? "Copied. This link only works on this computer." : "Link copied ✔");
+  const fallback = () => {
+    const t = document.createElement("textarea"); t.value = url; document.body.append(t); t.select();
+    let ok = false; try{ ok = document.execCommand("copy"); }catch(e){}
+    t.remove(); ok ? done() : prompt("Copy this link:", url);
+  };
+  navigator.clipboard ? navigator.clipboard.writeText(url).then(done, fallback) : fallback();
+}
+// open the item named in the link once it has loaded
+function openLinked(){
+  if(linked && items[linked]){ const id = linked; linked = null; view(id); }
+}
+window.addEventListener("hashchange", () => { linked = new URLSearchParams(location.hash.slice(1)).get("item"); openLinked(); });
+$("vcopy").onclick = () => copyLink(openId);
+
+function remove(id){ delete cache[id]; return db.ref().update({["pub_media/"+id]:null, ["pub_chunks/"+id]:null}); }
+
+// ---------- viewing ----------
+async function view(id){
+  const m = items[id], token = ++viewToken;
+  if(!m || !m.ready) return;
+  openId = id; $("vcopy").hidden = !m.published;
+  $("viewer").hidden = false; $("dl").hidden = $("open").hidden = true;
+  const body = $("vbody"); body.textContent = "Loading… 0%";
+  try{
+    if(!cache[id]){
+      const parts = [];
+      for(let i=0;i<m.chunks;i++){
+        const s = await db.ref(`pub_chunks/${id}/${i}`).once("value");
+        if(token !== viewToken) return;
+        const bin = atob(s.val()), bytes = new Uint8Array(bin.length);
+        for(let j=0;j<bin.length;j++) bytes[j] = bin.charCodeAt(j);
+        parts.push(bytes);
+        body.textContent = `Loading… ${Math.round((i+1)/m.chunks*100)}%`;
+      }
+      cache[id] = new Blob(parts, {type: safeMime(m)});
+    }
+    if(blobUrl) URL.revokeObjectURL(blobUrl);
+    blobUrl = URL.createObjectURL(cache[id]);
+    const node = document.createElement(m.type === "image" ? "img" : m.type === "video" ? "video" : "iframe");
+    node.src = blobUrl;
+    if(m.type === "video"){ node.controls = true; node.playsInline = true; }
+    body.textContent = ""; body.append(node);
+    if(m.type === "pdf" && /Android|iPhone|iPad/i.test(navigator.userAgent))
+      body.textContent = "Tap “Open in new tab” or “Download” above to read this PDF.";
+    $("dl").href = $("open").href = blobUrl; $("dl").download = m.name;
+    $("dl").hidden = $("open").hidden = false;
+  }catch(e){ if(token === viewToken) body.textContent = "Could not load this file. " + e.message; }
+}
+// only allow picture, video and PDF types to be opened
+function safeMime(m){
+  if(m.type === "pdf") return "application/pdf";
+  return m.mime.startsWith(m.type + "/") && !m.mime.includes("svg") ? m.mime : "application/octet-stream";
+}
+$("close").onclick = () => { viewToken++; $("viewer").hidden = true; $("vbody").textContent = ""; };
+
+// ---------- uploading ----------
+function toBase64(blob){
+  return new Promise((ok,no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+}
+function thumbnail(file,type){
+  if(type === "pdf") return Promise.resolve("");
+  return new Promise(done => {
+    const url = URL.createObjectURL(file), n = document.createElement(type === "image" ? "img" : "video");
+    let finished = false;
+    const end = v => { if(finished) return; finished = true; URL.revokeObjectURL(url); done(v); };
+    const draw = () => {
+      const w = n.videoWidth || n.naturalWidth, h = n.videoHeight || n.naturalHeight;
+      if(!w) return end("");
+      const c = document.createElement("canvas"); c.width = 400; c.height = Math.round(400*h/w);
+      c.getContext("2d").drawImage(n,0,0,c.width,c.height); end(c.toDataURL("image/jpeg",.7));
+    };
+    n.onerror = () => end(""); setTimeout(() => end(""), 6000);
+    if(type === "image") n.onload = draw;
+    else { n.muted = true; n.preload = "auto"; n.onloadeddata = () => n.currentTime = Math.min(1, n.duration/2 || 0); n.onseeked = draw; }
+    n.src = url;
+  });
+}
+
+$("upload").onsubmit = async e => {
+  e.preventDefault();
+  const files = [...$("files").files], publish = $("status").value === "1", problems = [];
+  $("upBtn").disabled = true; $("prog").hidden = false;
+  for(const [n,f] of files.entries()){
+    const type = f.type === "application/pdf" ? "pdf" : f.type.startsWith("video/") ? "video" : f.type.startsWith("image/") && !f.type.includes("svg") ? "image" : null;
+    if(!type || !f.size){ problems.push(f.name + ": file type not supported"); continue; }
+    if(f.size > MAX_MB*1048576){ problems.push(`${f.name}: bigger than ${MAX_MB} MB`); continue; }
+    const id = db.ref("pub_media").push().key, total = Math.ceil(f.size/CHUNK);
+    const base = $("title").value.trim();
+    try{
+      await db.ref("pub_media/"+id).set({
+        title: base ? (files.length > 1 ? `${base} (${n+1})` : base) : f.name,
+        desc: $("desc").value.trim(), date: $("date").value, type, mime: f.type, name: f.name,
+        size: f.size, chunks: total, thumb: await thumbnail(f,type),
+        published: false, ready: false, created: firebase.database.ServerValue.TIMESTAMP
+      });
+      for(let i=0;i<total;i++){
+        await db.ref(`pub_chunks/${id}/${i}`).set(await toBase64(f.slice(i*CHUNK,(i+1)*CHUNK)));
+        const pc = Math.round((i+1)/total*100);
+        $("prog").value = pc; $("progText").textContent = `File ${n+1} of ${files.length}: ${f.name} — ${pc}%`;
+      }
+      await db.ref("pub_media/"+id).update({ready: true, published: publish});
+    }catch(err){ problems.push(f.name + ": " + err.message); remove(id).catch(()=>{}); }
+  }
+  $("upBtn").disabled = false; $("prog").hidden = true;
+  $("progText").textContent = problems.length ? "Finished with problems." : "Upload complete ✔";
+  if(problems.length) alert(problems.join("\n"));
+  else { $("upload").reset(); $("date").value = today(); }
+};
+
+// ---------- start ----------
+$("search").oninput = render;
+$("month").onchange = $("sort").onchange = $("state").onchange = render;
+$("clear").onclick = () => {
+  $("search").value = $("month").value = $("state").value = ""; $("sort").value = "new";
+  document.querySelector('[data-f="all"]').click();
+};
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b));
+  filter = b.dataset.f; render();
+});
+$("date").value = today();
+
+(function start(){
+  if(typeof firebase === "undefined"){ notice("Firebase did not load. Check your internet connection and refresh."); return; }
+  if(firebaseConfig.apiKey.startsWith("PASTE")){ notice("Setup needed: paste your Firebase config into this file (search for PASTE)."); $("empty").textContent = ""; return; }
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database(); auth = firebase.auth();
+  auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
+
+  $("adminBtn").onclick = () => { if(!isAdmin) $("login").hidden = !$("login").hidden; };
+  $("login").onsubmit = e => {
+    e.preventDefault();
+    auth.signInWithEmailAndPassword($("email").value, $("pass").value).catch(err => alert(err.message));
+  };
+  $("logout").onclick = () => auth.signOut();
+
+  auth.onAuthStateChanged(async user => {
+    isAdmin = false;
+    if(user){
+      try{ isAdmin = (await db.ref("pub_admins/"+user.uid).once("value")).val() === true; }catch(e){}
+      if(!isAdmin){ alert("This account is not an admin. Add this UID under pub_admins: " + user.uid); await auth.signOut(); return; }
+    }
+    $("upload").hidden = !isAdmin; $("adminBtn").hidden = isAdmin;
+    if(isAdmin) $("login").hidden = true;
+    $("login").reset();
+    // drop anything loaded while signed in as admin
+    Object.keys(cache).forEach(k => delete cache[k]);
+    listen();
+  });
+})();
+</script>
+</body>
+</html>
